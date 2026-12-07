@@ -1,18 +1,28 @@
-# Etapa 4 · Candidata a publicación — plantilla del kit de calidad. adoptar.mjs sustituye frontend.
-# Pruebas ACTIVAS, todas dentro del runner contra localhost: carga ligera (E4-CARGA), Centinela (E4-AUTHZ, E4-FUZZ,
-# E4-CABECERAS, E4-REPLAY) y ZAP completo con ataques (E4-ZAPF). La lista WSTG (E4-WSTG) la firma una persona.
-# Cada herramienta se niega a apuntar fuera de localhost y de los hosts que el responsable nombre en la configuración.
-# ADAPTAR:
-#   - compilación y arranque del sitio (marcados abajo);
-#   - Centinela necesita una API de PRUEBAS desechable con usuarios por rol (ejemplo: el Strapi de pruebas de ABR).
-#     Arráncala en el paso marcado y define etapa4.centinela en la configuración; sin esa sección, el paso se omite.
-# Se lanza a mano o al etiquetar una candidata (rc-*): tarda de 20 a 60 minutos.
+# Etapa 4 · Candidata a publicación: pruebas ACTIVAS de seguridad y carga, todo dentro del runner contra localhost
+# (Strapi de pruebas desechable + sitio compilado). Guía: calidad/LEEME-DIEGO.md.
+#   - Carga ligera (E4-CARGA)
+#   - Centinela (E4-AUTHZ, E4-FUZZ, E4-CABECERAS, E4-REPLAY): matriz por rol, fuzzing, CORS/cookies/límite, HAR repetido
+#   - ZAP completo, con ataques (E4-ZAPF), con tope de tiempo dentro de ZAP
+#   - La lista WSTG (E4-WSTG) la firma una persona
+# Cada herramienta se niega a apuntar fuera de localhost. Nunca producción ni la API de Render.
+# Se lanza a mano, al etiquetar una candidata (rc-*) o cuando cambian sus herramientas o su política: tarda ~40 min.
 name: "Calidad · etapa 4 (candidata)"
 
 on:
   workflow_dispatch:
   push:
     tags: ["rc-*"]
+    # El botón manual solo existe para workflows que ya están en la rama por defecto: hasta entonces, corre al cambiar
+    # la etapa 4 en estas ramas
+    branches: [main, "calidad/**"]
+    paths:
+      - ".github/workflows/calidad-etapa4.yml"
+      - "calidad/kit/herramientas/centinela.mjs"
+      - "calidad/kit/herramientas/carga.mjs"
+      - "calidad/kit/herramientas/zap.mjs"
+      - "calidad/kit/herramientas/lib/centinela/**"
+      - "calidad/kit.config.jsonc"
+      - "frontend/tests/centinela/**"
 
 permissions:
   contents: read
@@ -25,6 +35,10 @@ jobs:
   candidata:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    env:
+      CI: "true"
+      STRAPI_INTERNAL_URL: http://127.0.0.1:1337
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:1337
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,53 +48,77 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: "frontend/package-lock.json"
+          cache-dependency-path: |
+            frontend/package-lock.json
+            pruebas/strapi/package-lock.json
 
-      - name: Dependencias
-        working-directory: "frontend"
+      - name: Dependencias del frontend
+        working-directory: frontend
         run: npm ci --no-audit --no-fund
 
-      # ADAPTAR: API de pruebas para Centinela (semilla con un usuario por rol y credenciales en un archivo fuera de
-      # git, el que indica etapa4.centinela.credenciales). Nunca una API real.
-      # - name: API de pruebas
-      #   run: ...
+      # Semilla con un usuario por rol; credenciales aleatorias en pruebas/strapi/.credenciales-pruebas.json (fuera de git)
+      - name: Strapi de pruebas (.env de prueba, compilación y semilla con usuarios por rol)
+        working-directory: frontend
+        run: npm run strapi:pruebas
 
-      - name: Compilar y arrancar el sitio en 127.0.0.1:3100
-        working-directory: "frontend"
+      - name: Arrancar Strapi y el sitio compilado (127.0.0.1:1337 y :3100)
+        working-directory: frontend
         timeout-minutes: 10
         run: |
-          npm run build                                          # ADAPTAR
-          npm run start -- -p 3100 > "$GITHUB_WORKSPACE/calidad-sitio.log" 2>&1 &   # ADAPTAR (Next: next start -p 3100)
+          npm --prefix ../pruebas/strapi run start > ../calidad/strapi-etapa4.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:1337/_health > /dev/null 2>&1 && break; sleep 2; done
+          curl -fsS http://127.0.0.1:1337/_health > /dev/null || { tail -50 ../calidad/strapi-etapa4.log; exit 2; }
+          npm run build
+          npm run start -- -p 3100 > ../calidad/next-etapa4.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3100/ && break; sleep 2; done
-          curl -fsS -o /dev/null http://127.0.0.1:3100/ || { tail -50 "$GITHUB_WORKSPACE/calidad-sitio.log"; exit 2; }
+          curl -fsS -o /dev/null http://127.0.0.1:3100/ || { tail -50 ../calidad/next-etapa4.log; exit 2; }
+          npm run test:humo
 
       - name: Carga ligera (E4-CARGA)
+        id: carga
         if: ${{ !cancelled() }}
+        working-directory: frontend
         timeout-minutes: 5
-        run: node calidad/kit/herramientas/carga.mjs
+        run: npm run test:carga
 
-      # Centinela escribe para comprobar que se niega: va después de la carga y solo contra la API desechable
-      - name: Centinela (E4-AUTHZ, E4-FUZZ, E4-REPLAY, E4-CABECERAS)
-        if: ${{ !cancelled() }}
-        timeout-minutes: 15
+      - name: Chromium para grabar el panel
+        working-directory: frontend
+        timeout-minutes: 6
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          if ! grep -Eq '^[[:space:]]*"centinela"[[:space:]]*:' calidad/kit.config.jsonc; then
-            echo "::notice::sin etapa4.centinela en la configuración: Centinela se omite"
-            exit 0
-          fi
-          node calidad/kit/herramientas/centinela.mjs
+          for intento in 1 2; do
+            timeout 240 npx playwright install --with-deps chromium && exit 0
+            echo "::warning::instalación de Chromium: intento $intento sin terminar, se reintenta"
+          done
+          exit 1
+
+      - name: Grabar el panel con el editor (HAR para E4-REPLAY)
+        working-directory: frontend
+        timeout-minutes: 5
+        run: npm run test:centinela:grabar
+
+      # Centinela escribe para comprobar que se niega: por eso va después de la carga y contra el Strapi desechable
+      - name: Centinela (E4-AUTHZ, E4-FUZZ, E4-REPLAY, E4-CABECERAS)
+        id: centinela
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        timeout-minutes: 15
+        run: npm run test:centinela
 
       - name: ZAP completo, con ataques (E4-ZAPF)
+        id: zap
         if: ${{ !cancelled() }}
+        working-directory: frontend
         timeout-minutes: 55
-        run: node calidad/kit/herramientas/zap.mjs --modo completo --salida calidad/informes/zap-completo
+        run: npm run test:zap:completo
 
       - name: Informes
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: calidad-etapa4-${{ github.run_id }}
-          # Sin archivos .har: pueden llevar tokens de la sesión de prueba
+          name: calidad-etapa4
+          # Sin el HAR: lleva tokens de la sesión de prueba
           path: |
             calidad/informes/carga
             calidad/informes/centinela/*.json

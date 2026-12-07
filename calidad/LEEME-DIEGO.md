@@ -88,14 +88,14 @@ En PowerShell, las variables se ponen así:
 
 ## 3. Estado real (07-12-2026)
 
-Comprobado **en local**. En el momento de escribir esto, el pipeline aún no se había ejecutado en Actions.
+Comprobado en local y, donde se indica, en GitHub Actions del fork (`Serz03/incae-community`, rama `calidad/pipeline`).
 
 | Etapa | Estado | Qué falta |
 |---|---|---|
-| 1 | **Roja**. Pasan tipos, compilación, licencias, análisis estático, secretos y Actions fijadas. Bloquean el lint y las dependencias vulnerables: §4.1 y §4.2 | decidir §4.1 y §4.2 |
+| 1 | **Roja**, igual en local y en Actions ([ejecución 47932642986](https://github.com/Serz03/incae-community/actions/runs/47932642986), 1 min). Pasan tipos, compilación, licencias, análisis estático, secretos y Actions fijadas. Bloquean el lint y las dependencias vulnerables: §4.1 y §4.2 | decidir §4.1 y §4.2 |
 | 2 | **Roja**. Pasa el contrato con Strapi (22 pruebas, una es el fallo conocido BACK-04) y los recorridos en Chromium, WebKit y móvil (Firefox no se pudo probar en el equipo donde se preparó). Bloquea la accesibilidad: §4.4 | decidir §4.4; generar las capturas de Linux (§5); calibrar Lighthouse con la primera ejecución en Actions |
 | 3 | Configurada, inactiva | `KIT_BETA_URL` |
-| 4 | Plantilla del kit; Centinela todavía sin activar | §5 |
+| 4 | **Roja en local** solo por BACK-08 (§4.6). Carga ligera en verde. Centinela: matriz de 20 casos × 5 roles sin desviaciones; fuzzing, cabeceras y repetición del panel con los hallazgos conocidos BACK-04 a BACK-07, que no bloquean. ZAP completo solo corre en Actions | decidir BACK-08; firmar la lista WSTG |
 | 5 | Configurada, inactiva | `KIT_PROD_URL` |
 | Sentry y prueba con usuarios (UAT) | Solo diseñados | cuenta, DSN y personas |
 
@@ -244,6 +244,22 @@ que tengas en tu base de datos, que no están en el código.
   - *Qué pasa:* `POST /api/auth/local/register` está abierto, y todas las respuestas llevan la cabecera
     `X-Powered-By: Strapi`.
   - *Recomendación:* si la revista no necesita cuentas de lectores, desactivar el registro; quitar la cabecera.
+- **BACK-08 (baja; el kit lo marca alto y bloquea la etapa 4) · La portada del panel muestra datos de todo el
+  sistema a cualquier usuario del panel.**
+  - *Qué pasa:* el rol Autor no ve ningún artículo ajeno en el gestor de contenido (total 0). Sin embargo, en la
+    portada del panel recibe lo mismo que el Editor:
+    - el recuento de todos los documentos (`/content-manager/homepage/count-documents`);
+    - las estadísticas de administración, como el número de administradores, de tokens de API y de webhooks
+      (`/admin/homepage/key-statistics`).
+
+    Lo detectó Centinela al repetir con el autor las peticiones que hizo el editor. Es comportamiento del propio
+    Strapi 5.52.2, no de tu código.
+  - *Por qué importa:* son solo recuentos, no contenido; pero dan a cualquier cuenta del panel información sobre la
+    configuración (cuántos administradores y tokens hay) que su rol no debería ver.
+  - *Recomendación:* comprobar si una versión más reciente de Strapi limita esos widgets por permisos. Si no, aceptarlo
+    con motivo y fecha en `etapa4.centinela.replay.compartidas` (§6) o desactivar esos widgets.
+  - *Nota:* `/admin/homepage/layout`, que también salía, es un falso positivo. Es la disposición de widgets de cada
+    usuario, vacía en la semilla, y está aceptada en `compartidas` con su motivo.
 - **Permisos de producción.** Conviene comprobar en tu panel que el rol Public solo tenga `find` y `findOne` en
   `post`, `page`, `author`, `edition` y `contributor-type`. Es lo que esperan las pruebas.
 
@@ -262,10 +278,14 @@ que tengas en tu base de datos, que no están en el código.
    son un punto de partida; ajústalos a lo que se mida, con algo de margen, para que bloqueen las regresiones y no el
    estado actual.
 3. **Etapa 4.**
-   - Adaptar los pasos `ADAPTAR` de `calidad-etapa4.yml` (los mismos arranques que en la etapa 2).
-   - Activar Centinela descomentando `etapa4.centinela` en `calidad/kit.config.jsonc`, con la matriz de roles de ABR
-     como modelo.
-   - Firmar la lista manual WSTG.
+   - **Ya está adaptada y activa:** Strapi de pruebas con usuarios por rol, sitio compilado, carga, grabación del panel
+     con el editor (`frontend/tests/centinela/`), Centinela y ZAP completo. La matriz de roles está en
+     `etapa4.centinela`: es la de ABR, porque el backend es el mismo.
+   - **Cuándo corre:** a mano, con una etiqueta `rc-*` o cuando cambian sus herramientas o su configuración. Tarda unos
+     40 minutos.
+   - **Si cambias los permisos de un rol,** cambia también la matriz: es la política que se comprueba.
+   - **Falta firmar la lista manual WSTG.** Es una revisión que hace una persona; el modelo está en el INFORME-CICLO-1
+     del rediseño.
 4. **Etapas 3 y 5:** crear `KIT_BETA_URL` y `KIT_PROD_URL` (§2).
 5. **Sentry y UAT:** solo diseñados. Sentry necesita una cuenta y su DSN; la UAT la hacen personas.
 
@@ -297,6 +317,7 @@ lectura** (peticiones GET).
 | `pruebas/strapi/` | Strapi de pruebas: copia de `backend/` + `crear-env.mjs`, `semilla.mjs` y `datos-semilla/` |
 | `frontend/tests/contrato/` | contrato con Strapi: tus consultas exactas y los campos que lee tu código |
 | `frontend/tests/e2e/` | recorridos de portada, artículo, páginas y menú, y accesibilidad con axe |
+| `frontend/tests/centinela/`, `frontend/playwright.centinela.config.ts` | grabación del panel con el editor (HAR, fuera de git) para que Centinela la repita con roles menores |
 | `frontend/tests/visual/` | regresión visual (las capturas de Linux se añaden según §5) |
 | `frontend/playwright.config.ts`, `frontend/lighthouserc.cjs` | configuración de Playwright y de Lighthouse CI |
 | `frontend/package.json` | scripts `test:*`, `strapi:pruebas` y `calidad:etapa1`; dependencias de desarrollo `@playwright/test`, `@axe-core/playwright` y `@lhci/cli` |

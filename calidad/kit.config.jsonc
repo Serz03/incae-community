@@ -160,42 +160,97 @@
       "segundos": 60,
       "p95_ms": 1500,
       "error_max": 0.01,
-      "rutas": ["/"]
+      "rutas": ["/", "/articulos/canario-pruebas-e2e", "/estrategia", "/articulos/escalamiento-corporativo"]
+    },
+    "centinela": {
+      // Strapi de PRUEBAS (pruebas/strapi, copia de backend/ en 94d49ab, SQLite desechable). Matriz tomada de ABR: el backend es el mismo. Centinela escribe para comprobar que se niega: nunca
+      // contra la API de Render ni datos reales. Otros hosts solo si el responsable nombra un entorno de pruebas.
+      "objetivo": "http://127.0.0.1:1337",
+      "hosts_permitidos": [],
+      // Credenciales de prueba que genera la semilla (fuera de git). Nunca salen en los informes.
+      "credenciales": "pruebas/strapi/.credenciales-pruebas.json",
+      "roles": ["visitante", "autenticado", "autor", "editor", "admin"],
+      "presupuesto": 1500,
+      "pausa_ms": 15,
+      "bloquea_desde": "alta",
+      "variables": {
+        "post": { "ruta": "/api/posts?pagination[pageSize]=1&fields[0]=title", "campo": "data.0.documentId" },
+        "autor_doc": { "ruta": "/api/authors?pagination[pageSize]=1&fields[0]=name", "campo": "data.0.documentId" }
+      },
+      // Política: quién puede hacer qué. «*» = el resto de roles. Un rol sin valor no se prueba en ese caso.
+      // API de contenido (/api): el sitio solo lee sin sesión. Panel (/admin, /content-manager): roles de Strapi.
+      "matriz": [
+        { "nombre": "Leer artículos (API)", "metodo": "GET", "ruta": "/api/posts", "espera": { "visitante": "permite" } },
+        { "nombre": "Crear artículo (API)", "metodo": "POST", "ruta": "/api/posts", "json": { "data": { "title": "centinela" } }, "espera": { "visitante": "niega", "autenticado": "niega" } },
+        { "nombre": "Editar artículo (API)", "metodo": "PUT", "ruta": "/api/posts/{post}", "json": { "data": { "title": "centinela" } }, "espera": { "visitante": "niega", "autenticado": "niega" } },
+        { "nombre": "Borrar artículo (API)", "metodo": "DELETE", "ruta": "/api/posts/{post}", "espera": { "visitante": "niega", "autenticado": "niega" } },
+        { "nombre": "Editar autor (API)", "metodo": "PUT", "ruta": "/api/authors/{autor_doc}", "json": { "data": { "name": "centinela" } }, "espera": { "visitante": "niega", "autenticado": "niega" } },
+        { "nombre": "Listar usuarios (API)", "metodo": "GET", "ruta": "/api/users", "espera": { "visitante": "niega", "autenticado": "niega" } },
+        { "nombre": "Mi usuario (API)", "metodo": "GET", "ruta": "/api/users/me", "espera": { "visitante": "niega", "autenticado": "permite" } },
+        { "nombre": "Cambiar mi rol (API)", "metodo": "PUT", "ruta": "/api/users/1", "json": { "role": 1 }, "espera": { "visitante": "niega", "autenticado": "niega" } },
+        { "nombre": "Leer roles (API)", "metodo": "GET", "ruta": "/api/users-permissions/roles", "espera": { "visitante": "niega", "autenticado": "niega" } },
+        { "nombre": "Panel: listar artículos", "metodo": "GET", "ruta": "/content-manager/collection-types/api::post.post", "espera": { "*": "permite", "visitante": "niega", "autenticado": "niega" } },
+        { "nombre": "Panel: crear artículo", "metodo": "POST", "ruta": "/content-manager/collection-types/api::post.post", "json": { "title": "Centinela temporal", "slug": "centinela-temporal" },
+          "espera": { "*": "permite", "visitante": "niega", "autenticado": "niega" },
+          "limpiar": { "metodo": "DELETE", "ruta": "/content-manager/collection-types/api::post.post/{creado}" } },
+        { "nombre": "Panel: editar artículo ajeno", "metodo": "PUT", "ruta": "/content-manager/collection-types/api::post.post/{post}", "json": {},
+          "espera": { "visitante": "niega", "autenticado": "niega", "autor": "niega", "editor": "permite", "admin": "permite" } },
+        { "nombre": "Panel: borrar artículo ajeno", "metodo": "DELETE", "ruta": "/content-manager/collection-types/api::post.post/{post}", "espera": { "visitante": "niega", "autenticado": "niega", "autor": "niega" } },
+        { "nombre": "Panel: publicar artículo ajeno", "metodo": "POST", "ruta": "/content-manager/collection-types/api::post.post/{post}/actions/publish", "json": {}, "espera": { "visitante": "niega", "autenticado": "niega", "autor": "niega" } },
+        { "nombre": "Panel: usuarios del panel", "metodo": "GET", "ruta": "/admin/users", "espera": { "*": "niega", "admin": "permite" } },
+        { "nombre": "Panel: roles del panel", "metodo": "GET", "ruta": "/admin/roles", "espera": { "*": "niega", "admin": "permite" } },
+        { "nombre": "Panel: API tokens", "metodo": "GET", "ruta": "/admin/api-tokens", "espera": { "*": "niega", "admin": "permite" } },
+        { "nombre": "Panel: webhooks", "metodo": "GET", "ruta": "/admin/webhooks", "espera": { "*": "niega", "admin": "permite" } },
+        { "nombre": "Panel: roles de la API", "metodo": "GET", "ruta": "/users-permissions/roles", "espera": { "*": "niega", "admin": "permite" } },
+        { "nombre": "Panel: usuarios de la API", "metodo": "GET", "ruta": "/content-manager/collection-types/plugin::users-permissions.user", "espera": { "*": "niega", "admin": "permite" } }
+      ],
+      "fuzz": {
+        "colecciones": ["posts", "pages", "authors", "editions", "contributor-types"],
+        // config/api.ts del backend: rest.maxLimit = 100
+        "max_pagina": 100,
+        "campos_privados": ["createdBy", "updatedBy"],
+        "subida": { "api": "/api/upload", "admin": "/upload", "rol_admin": "admin", "roles_sin_subida": ["visitante", "autenticado"] }
+      },
+      "cabeceras": {
+        "origen_ajeno": "https://origen-no-permitido.example",
+        "rutas_cors": [
+          { "ruta": "/api/posts" },
+          { "ruta": "/api/auth/local", "sensible": true },
+          { "ruta": "/admin/login", "sensible": true }
+        ],
+        "rutas_cabeceras": ["/api/posts", "/admin/init"],
+        // Siempre con una cuenta que no existe: no bloquea cuentas reales
+        "limite": [
+          { "nombre": "inicio de sesión de la API", "ruta": "/api/auth/local", "json": { "identifier": "centinela-inexistente@pruebas.test", "password": "No-es-una-clave-1" }, "intentos": 12, "severidad": "media" },
+          { "nombre": "inicio de sesión del panel", "ruta": "/admin/login", "json": { "email": "centinela-inexistente@pruebas.test", "password": "No-es-una-clave-1" }, "intentos": 12, "severidad": "alta" }
+        ]
+      },
+      "replay": {
+        // Lo graba frontend/tests/centinela/grabar-panel.spec.ts (el editor usando el panel)
+        "har": "calidad/informes/centinela/panel-editor.har",
+        "rol_grabado": "editor",
+        "roles": ["autor", "autenticado", "visitante"],
+        "metodos": ["GET"],
+        "excluir": ["^/admin/renew-token", "^/admin/logout", "\\.(js|css|png|jpg|svg|ico|woff2?)$"],
+        // Lo que cualquiera puede leer sin sesión en el panel (pantalla de inicio de sesión)
+        "publicas": ["^/admin/init$", "^/admin/project-type$", "^/admin/registration-info", "^/admin/telemetry-properties$", "^/api/"],
+        // El autor también es usuario del panel: comparte con el editor la configuración de pantallas, idiomas y
+        // carpetas de medios (no son datos de contenido). Lo que sí debe diferir (listas de artículos, archivos,
+        // permisos) no está aquí y sale como «acceso parcial».
+        "compartidas": {
+          "autor": [
+            // /admin/homepage/layout: disposición de widgets de CADA usuario; vacía (null) para todos en la semilla.
+            // Comprobado el 07-12-2026. count-documents y key-statistics NO van aquí: son el hallazgo BACK-08.
+            "^/admin/homepage/layout$",
+            "^/admin/information$", "^/admin/guided-tour-meta$", "^/admin/license-limit-information$",
+            "^/content-manager/(init|content-types-settings)$", "^/content-manager/content-types/[^/]+/configuration$",
+            "^/i18n/locales$", "^/upload/(configuration|folders)$"
+          ]
+        }
+      },
+      // Excepciones: { "regla": "fuzz:borradores", "contiene"?: "texto del título", "motivo": "…", "revisar": "AAAA-MM-DD" }
+      "aceptados": []
     }
-    // E4-AUTHZ, E4-FUZZ, E4-CABECERAS y E4-REPLAY (Centinela) necesitan una API de PRUEBAS desechable con un usuario
-    // por rol. Para activarlos, descomenta y adapta esta sección (ejemplo completo con Strapi: abr.kit.config.jsonc).
-    // ,"centinela": {
-    //   "objetivo": "http://127.0.0.1:1337",
-    //   "hosts_permitidos": [],
-    //   // Archivo FUERA de git con las credenciales de prueba: { "roles": { "<rol>": { "tipo": "anonimo" |
-    //   // "users-permissions" | "admin" | "token", ... } } }. Nunca se copian al informe.
-    //   "credenciales": "pruebas/.credenciales-pruebas.json",
-    //   "roles": ["visitante", "autenticado", "admin"],
-    //   // Máximo de peticiones y pausa entre ellas
-    //   "presupuesto": 1500,
-    //   "pausa_ms": 15,
-    //   "bloquea_desde": "alta",
-    //   // Valores que se leen antes de la matriz y se usan como {nombre} en las rutas
-    //   "variables": { "post": { "ruta": "/api/posts?pagination[pageSize]=1", "campo": "data.0.documentId" } },
-    //   // Política: espera por rol = permite | niega; «*» = el resto. Un rol sin valor no se prueba en ese caso.
-    //   // «limpiar» borra lo que se haya creado ({creado} = id devuelto).
-    //   "matriz": [
-    //     { "nombre": "Leer artículos", "metodo": "GET", "ruta": "/api/posts", "espera": { "*": "permite" } },
-    //     { "nombre": "Borrar artículo", "metodo": "DELETE", "ruta": "/api/posts/{post}", "espera": { "*": "niega", "admin": "permite" } }
-    //   ],
-    //   // Fuzzing de filtros, populate, fields, sort y paginación en cada colección, y subidas de archivos
-    //   "fuzz": { "colecciones": ["posts"], "max_pagina": 100, "campos_privados": ["createdBy", "updatedBy"] },
-    //   // CORS con un origen ajeno, cabeceras, cookies de sesión y límite de intentos (siempre con una cuenta que no existe)
-    //   "cabeceras": {
-    //     "origen_ajeno": "https://origen-no-permitido.example",
-    //     "rutas_cors": [{ "ruta": "/api/posts" }, { "ruta": "/api/auth/local", "sensible": true }],
-    //     "limite": [{ "nombre": "inicio de sesión", "ruta": "/api/auth/local", "json": { "identifier": "no-existe@pruebas.test", "password": "No-es-una-clave-1" }, "intentos": 12, "severidad": "media" }]
-    //   },
-    //   // HAR grabado con Playwright por un rol alto, repetido con roles menores (solo GET)
-    //   "replay": { "har": "calidad/informes/centinela/sesion.har", "rol_grabado": "admin", "roles": ["visitante"], "metodos": ["GET"], "excluir": [], "publicas": ["^/api/"] },
-    //   // Excepciones: { "regla": "fuzz:borradores", "contiene"?: "texto", "motivo": "…", "revisar": "AAAA-MM-DD" }
-    //   "aceptados": []
-    // }
   },
 
   // ───────── Etapa 5 · Después de publicar (solo lectura) ─────────
