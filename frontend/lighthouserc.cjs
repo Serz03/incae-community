@@ -3,8 +3,10 @@
  * 3 ejecuciones por página. Requiere `next build` hecho (lo deja `npm run test:e2e`) y el Strapi de pruebas en
  * marcha. Solo se mide localhost.
  *
- * Umbrales: los de Core Web Vitals y de ABR como punto de partida; los presupuestos de peso se fijan con la primera
- * medición en Actions (calidad/LEEME-DIEGO.md). Bloquean regresiones.
+ * Umbrales: Core Web Vitals y categorías como en ABR. Presupuestos de peso calibrados con la primera medición en
+ * Actions (ejecución 47932642598, 07-12-2026) más ~10 %: bloquean que EMPEORE, no dan el peso actual por bueno.
+ * Las imágenes se sirven a tamaño completo con <img> (hallazgo DIEGO-PERF-01 en calidad/LEEME-DIEGO.md): al
+ * optimizarlas, bajar image y total hacia 400 KB y 1000 KB.
  */
 const PUERTO = process.env.LHCI_PUERTO ?? "3100";
 const BASE = `http://localhost:${PUERTO}`;
@@ -43,10 +45,14 @@ module.exports = {
         // Presupuestos de peso transferido
         "resource-summary:script:size": ["error", { maxNumericValue: 240 * KB }],
         "resource-summary:font:size": ["error", { maxNumericValue: 300 * KB }],
-        "resource-summary:image:size": ["error", { maxNumericValue: 600 * KB }],
+        // Medido: 872 KB en / y en el artículo, 1255 KB en /estrategia (DIEGO-PERF-01)
+        "resource-summary:image:size": ["error", { maxNumericValue: 1400 * KB }],
         "resource-summary:stylesheet:size": ["error", { maxNumericValue: 60 * KB }],
-        "resource-summary:total:size": ["error", { maxNumericValue: 1500 * KB }],
-        "resource-summary:third-party:count": [nivelBP, { maxNumericValue: 0 }],
+        // Medido: 1164 KB en / y en el artículo, 1545 KB en /estrategia
+        "resource-summary:total:size": ["error", { maxNumericValue: 1750 * KB }],
+        // Las imágenes llegan de Strapi, otro origen (aquí 127.0.0.1:1337; en producción, la API): Lighthouse las cuenta
+        // como terceros. Medido: 2 peticiones (foto de portada y del autor). Comprobado en local el 07-12-2026.
+        "resource-summary:third-party:count": [nivelBP, { maxNumericValue: 3 }],
       },
     },
     upload: {
