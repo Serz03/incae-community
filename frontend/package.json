@@ -6,7 +6,20 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "calidad:etapa1": "node ../calidad/kit/herramientas/etapa1.mjs",
+    "strapi:pruebas": "node ../pruebas/strapi/crear-env.mjs && npm --prefix ../pruebas/strapi ci && npm --prefix ../pruebas/strapi run build && node ../pruebas/strapi/semilla.mjs --reiniciar",
+    "test:e2e": "playwright test",
+    "test:e2e:local": "playwright test --project=contrato --project=chromium --project=webkit --project=movil-webkit",
+    "test:contrato": "playwright test --project=contrato",
+    "test:visual": "playwright test --project=visual-escritorio --project=visual-movil",
+    "test:lighthouse": "lhci autorun",
+    "test:zap": "node ../calidad/kit/herramientas/zap.mjs",
+    "test:humo": "node ../calidad/kit/herramientas/humo.mjs",
+    "test:carga": "node ../calidad/kit/herramientas/carga.mjs",
+    "test:centinela:grabar": "playwright test -c playwright.centinela.config.ts",
+    "test:centinela": "node ../calidad/kit/herramientas/centinela.mjs",
+    "test:zap:completo": "node ../calidad/kit/herramientas/zap.mjs --modo completo"
   },
   "dependencies": {
     "next": "16.3.3",
@@ -14,6 +27,9 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -22,5 +38,8 @@
     "eslint-config-next": "16.3.3",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "playwright-core": "1.65.1"
   }
 }

@@ -1,0 +1,42 @@
+# Excepciones de Gitleaks (E1-SECRETOS) por huella: commit:archivo:regla:línea. Gitleaks solo las aplica a esos
+# commits y líneas exactas: un secreto nuevo, o el mismo en otro commit, vuelve a bloquear.
+# El kit no hace caducar estas excepciones: la fecha «revisar» se comprueba a mano (calidad/LEEME-DIEGO.md).
+
+# HALLAZGO DIEGO-SEC-01 · .env versionado en la raíz con credenciales de PostgreSQL (POSTGRES_DB, POSTGRES_USER,
+# POSTGRES_PASSWORD) en los commits b3918e3, fd3ed19 y 33f1276. NO es un falso positivo: se acepta solo para que el
+# pipeline no quede bloqueado por historia ya publicada mientras Diego actúa. Acción: rotar la contraseña donde se use,
+# retirar .env del repositorio (y añadirlo a .gitignore), purgar el historial y avisar a quien tenga clones.
+# Registrado: 2026-12-07 · revisar: 2027-01-15. El valor no se ha mostrado ni usado.
+33f12769df6d19065bcbf2c4cbc5b197781879c2:.env:kit-archivo-env:0
+33f12769df6d19065bcbf2c4cbc5b197781879c2:.env:kit-env-secreto:3
+b3918e3f02de8b004ee786f6c2c60f68f2c801bf:.env:kit-archivo-env:0
+b3918e3f02de8b004ee786f6c2c60f68f2c801bf:.env:kit-env-secreto:3
+fd3ed19b8ae1f0970465228cb8c25949b983d38a:.env:kit-archivo-env:0
+fd3ed19b8ae1f0970465228cb8c25949b983d38a:.env:kit-env-secreto:3
+
+# Falsos positivos (generic-api-key) en backend/dist/build/, el panel de Strapi compilado y versionado: son nombres de
+# archivos del propio build (nombre-hash.js/.css) y la constante pública del sistema EME ClearKey del W3C, no claves.
+# Comprobado el 2026-12-07 sin mostrar valores. Hallazgo aparte (DIEGO-BUILD-01): dist/ no debería versionarse.
+# Registrado: 2026-12-07 · revisar: 2027-03-01.
+bd226fa3764fca43ad978832efa1c1eb092758f9:backend/dist/build/App-T-0eLRGJ.js:generic-api-key:1
+bd226fa3764fca43ad978832efa1c1eb092758f9:backend/dist/build/ApplicationInfoPage-BGQmrrGz.js:generic-api-key:1
+bd226fa3764fca43ad978832efa1c1eb092758f9:backend/dist/build/EditPage-CjkHqryR.js:generic-api-key:1
+bd226fa3764fca43ad978832efa1c1eb092758f9:backend/dist/build/EditPage-DkoLENoq.js:generic-api-key:1
+bd226fa3764fca43ad978832efa1c1eb092758f9:backend/dist/build/HomePage-NaBl1Knc.js:generic-api-key:1
+bd226fa3764fca43ad978832efa1c1eb092758f9:backend/dist/build/Layout-Cq2rtoKp.js:generic-api-key:1
+bd226fa3764fca43ad978832efa1c1eb092758f9:backend/dist/build/ListPage-D2Ob_06n.js:generic-api-key:1
+bd226fa3764fca43ad978832efa1c1eb092758f9:backend/dist/build/index-CtyfCUGF.js:generic-api-key:1
+bd226fa3764fca43ad978832efa1c1eb092758f9:backend/dist/build/router-Bu5wibks.js:generic-api-key:1
+bd226fa3764fca43ad978832efa1c1eb092758f9:backend/dist/build/strapi-D-NEhAux.js:generic-api-key:1
+bd226fa3764fca43ad978832efa1c1eb092758f9:backend/dist/build/strapi-D-NEhAux.js:generic-api-key:5041
+f39617e12c41705fb10ec0df557a678c06fba6c0:backend/dist/build/App-DZ61ZIo-.js:generic-api-key:1
+f39617e12c41705fb10ec0df557a678c06fba6c0:backend/dist/build/ApplicationInfoPage-CknuSip7.js:generic-api-key:1
+f39617e12c41705fb10ec0df557a678c06fba6c0:backend/dist/build/EditPage-BYkCMjaT.js:generic-api-key:1
+f39617e12c41705fb10ec0df557a678c06fba6c0:backend/dist/build/EditPage-D24MpWup.js:generic-api-key:1
+f39617e12c41705fb10ec0df557a678c06fba6c0:backend/dist/build/HomePage-BV85g4Hq.js:generic-api-key:1
+f39617e12c41705fb10ec0df557a678c06fba6c0:backend/dist/build/Layout-CA33dlf8.js:generic-api-key:1
+f39617e12c41705fb10ec0df557a678c06fba6c0:backend/dist/build/ListPage-B5VfeeCc.js:generic-api-key:1
+f39617e12c41705fb10ec0df557a678c06fba6c0:backend/dist/build/index-DFFIW9xc.js:generic-api-key:1
+f39617e12c41705fb10ec0df557a678c06fba6c0:backend/dist/build/router-DQzRdC8f.js:generic-api-key:1
+f39617e12c41705fb10ec0df557a678c06fba6c0:backend/dist/build/strapi-BcIjqw5d.js:generic-api-key:1
+f39617e12c41705fb10ec0df557a678c06fba6c0:backend/dist/build/strapi-BcIjqw5d.js:generic-api-key:5041

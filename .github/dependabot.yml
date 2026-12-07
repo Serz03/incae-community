@@ -1,0 +1,21 @@
+# Dependabot (gratuito también en repositorios privados). Espera de 14 días antes de proponer una versión nueva,
+# la misma política que los binarios del kit, para no adoptar versiones recién publicadas (y posiblemente
+# comprometidas). Las correcciones de seguridad no esperan. adoptar.mjs sustituye frontend.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    groups:
+      menores:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14

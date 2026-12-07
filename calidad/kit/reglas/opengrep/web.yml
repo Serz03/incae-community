@@ -1,0 +1,182 @@
+# Reglas SAST propias del kit (licencia del kit). Se escriben aquí porque las de semgrep-rules y opengrep-rules
+# llevan Commons Clause o la Semgrep Rules License, que no son licencias libres.
+# Severidad: ERROR bloquea el PR; WARNING se informa y se revisa; INFO solo se cuenta.
+# Cada regla lleva metadata con su requisito (ASVS 5.0.0, Top 10:2025, CWE). Pruebas: reglas/opengrep/pruebas/.
+rules:
+  - id: kit.json-ld-sin-escapar
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      JSON.stringify dentro de dangerouslySetInnerHTML sin escapar «<»: un texto del CMS con «</script>» cierra la
+      etiqueta e inyecta HTML. Usa JSON.stringify(x).replace(/</g, "\\u003c").
+    patterns:
+      - pattern: |
+          <$T dangerouslySetInnerHTML={{ __html: JSON.stringify(...) }} />
+    metadata:
+      cwe: "CWE-79"
+      owasp_top10_2025: "A05:2025 Injection"
+      asvs_5: "V1 Encoding and Sanitization"
+      wstg: "WSTG-CLNT-01"
+
+  - id: kit.inner-html-dinamico
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      Asignación de innerHTML/outerHTML con un valor no literal. Si el valor puede venir del usuario o del CMS es
+      XSS; si solo restaura HTML leído del propio DOM, márcalo como aceptado con su justificación.
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $X
+          - pattern: $EL.outerHTML = $X
+          - pattern: $EL.insertAdjacentHTML($POS, $X)
+      - pattern-not: $EL.innerHTML = "..."
+      - pattern-not: $EL.outerHTML = "..."
+    metadata:
+      cwe: "CWE-79"
+      owasp_top10_2025: "A05:2025 Injection"
+      asvs_5: "V1 Encoding and Sanitization"
+      wstg: "WSTG-CLNT-01"
+
+  - id: kit.dangerously-set-inner-html-variable
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: "dangerouslySetInnerHTML con un valor que no es un literal ni un JSON-LD escapado; revisa su origen."
+    patterns:
+      - pattern: |
+          <$T dangerouslySetInnerHTML={{ __html: $X }} />
+      - pattern-not: |
+          <$T dangerouslySetInnerHTML={{ __html: "..." }} />
+      - pattern-not: |
+          <$T dangerouslySetInnerHTML={{ __html: `...` }} />
+      - pattern-not: |
+          <$T dangerouslySetInnerHTML={{ __html: JSON.stringify(...) }} />
+      - pattern-not: |
+          <$T dangerouslySetInnerHTML={{ __html: $F(...).replace(...) }} />
+    metadata:
+      cwe: "CWE-79"
+      owasp_top10_2025: "A05:2025 Injection"
+      asvs_5: "V1 Encoding and Sanitization"
+
+  - id: kit.eval-o-function
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: eval o new Function ejecutan texto como código.
+    pattern-either:
+      - pattern: eval($X)
+      - pattern: new Function(...)
+      - pattern: setTimeout("...", ...)
+    metadata:
+      cwe: "CWE-95"
+      owasp_top10_2025: "A05:2025 Injection"
+      asvs_5: "V1 Encoding and Sanitization"
+
+  - id: kit.comando-con-interpolacion
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Comando del sistema construido con texto interpolado; usa execFile con argumentos separados.
+    pattern-either:
+      - pattern: $CP.exec(`...${$X}...`, ...)
+      - pattern: $CP.execSync(`...${$X}...`, ...)
+      - pattern: $CP.exec($A + $B, ...)
+      - pattern: $CP.execSync($A + $B, ...)
+      - pattern: exec(`...${$X}...`, ...)
+      - pattern: execSync(`...${$X}...`, ...)
+    metadata:
+      cwe: "CWE-78"
+      owasp_top10_2025: "A05:2025 Injection"
+      asvs_5: "V1 Encoding and Sanitization"
+
+  - id: kit.sql-crudo-interpolado
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Consulta SQL cruda con interpolación (Knex/Strapi). Usa parámetros (?) o el Query Engine.
+    pattern-either:
+      - pattern: $DB.raw(`...${$X}...`, ...)
+      - pattern: $DB.connection.raw(`...${$X}...`, ...)
+      - pattern: $DB.raw($A + $B, ...)
+    metadata:
+      cwe: "CWE-89"
+      owasp_top10_2025: "A05:2025 Injection"
+      asvs_5: "V1 Encoding and Sanitization"
+
+  - id: kit.secreto-en-variable-publica
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Variable NEXT_PUBLIC_ con nombre de secreto: todo lo NEXT_PUBLIC_ se incrusta en el JavaScript del navegador.
+    patterns:
+      - pattern: process.env.$V
+      - metavariable-regex:
+          metavariable: $V
+          regex: ^NEXT_PUBLIC_.*(SECRET|TOKEN|PASSWORD|PRIVATE|API_KEY|APIKEY)
+    metadata:
+      cwe: "CWE-200"
+      owasp_top10_2025: "A04:2025 Cryptographic Failures"
+      asvs_5: "V13 Configuration"
+
+  - id: kit.redireccion-abierta
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Redirección a un destino tomado de la petición sin lista de destinos permitidos (redirección abierta).
+    mode: taint
+    pattern-sources:
+      - pattern: $REQ.nextUrl.searchParams.get(...)
+      - pattern: $REQ.nextUrl.searchParams
+      - pattern: useSearchParams().get(...)
+    pattern-sinks:
+      - pattern: redirect(...)
+      - pattern: permanentRedirect(...)
+      - pattern: NextResponse.redirect(...)
+      - pattern: $ROUTER.push(...)
+      - pattern: window.location.href = $X
+    pattern-sanitizers:
+      - pattern: $ALLOW.includes(...)
+    metadata:
+      cwe: "CWE-601"
+      owasp_top10_2025: "A01:2025 Broken Access Control"
+      asvs_5: "V3 Web Frontend Security"
+      wstg: "WSTG-CLNT-04"
+
+  - id: kit.fetch-http-en-claro
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Petición a una URL http:// que no es local; usa https.
+    patterns:
+      - pattern-either:
+          - pattern: fetch("$URL", ...)
+          - pattern: fetch(`$URL`, ...)
+      - metavariable-regex:
+          metavariable: $URL
+          regex: ^http://(?!localhost|127\.0\.0\.1|\[::1\])
+    metadata:
+      cwe: "CWE-319"
+      owasp_top10_2025: "A04:2025 Cryptographic Failures"
+      asvs_5: "V12 Secure Communication"
+
+  - id: kit.next-imagenes-svg-o-comodin
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      next.config permite SVG en la optimización de imágenes o cualquier host remoto (varios avisos de Next 16 de
+      2026 afectan a la optimización de imágenes con SVG).
+    pattern-either:
+      - pattern: |
+          { dangerouslyAllowSVG: true }
+      - pattern: |
+          { hostname: "**" }
+    metadata:
+      cwe: "CWE-918"
+      owasp_top10_2025: "A02:2025 Security Misconfiguration"
+      asvs_5: "V13 Configuration"
+
+  - id: kit.strapi-ruta-sin-auth
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Ruta de Strapi con auth:false (pública). Confirma que es intencionada y que no escribe datos.
+    pattern: |
+      { config: { auth: false } }
+    metadata:
+      cwe: "CWE-862"
+      owasp_top10_2025: "A01:2025 Broken Access Control"
+      asvs_5: "V8 Authorization"
+      wstg: "WSTG-ATHZ-02"

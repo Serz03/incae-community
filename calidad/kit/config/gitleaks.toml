@@ -1,0 +1,41 @@
+# Configuración de Gitleaks del kit: reglas por defecto de Gitleaks + reglas propias + exclusión de dependencias.
+# Los falsos positivos concretos se aceptan por huella en .gitleaksignore del proyecto (con un comentario del motivo).
+title = "kit-calidad-web"
+
+[extend]
+useDefault = true
+
+# Hueco encontrado en el primer ciclo (02-12-2026): las reglas por defecto no detectan POSTGRES_PASSWORD=<valor corto>
+# en un .env versionado. Estas dos reglas lo cubren.
+[[rules]]
+id = "kit-archivo-env"
+description = "Archivo de entorno versionado (.env): debe quedar fuera del repositorio; se publica .env.example con marcadores"
+path = '''(^|[\\/])\.env(\.(local|dev|development|prod|production|test|staging|preview))?$'''
+
+[[rules]]
+id = "kit-env-secreto"
+description = "Secreto asignado en un archivo de entorno o de docker-compose"
+regex = '''(?im)^[ \t-]*(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|APIKEY|PRIVATE_KEY|SALT|APP_KEYS|ENCRYPTION_KEY)[A-Z0-9_]*[ \t]*[=:][ \t]*["']?([^\s"'#]{4,})'''
+secretGroup = 1
+path = '''(^|[\\/])(\.env[^\\/]*|[^\\/]*\.env|docker-compose[^\\/]*\.ya?ml|compose[^\\/]*\.ya?ml)$'''
+keywords = ["password", "passwd", "secret", "token", "api_key", "apikey", "private_key", "salt", "app_keys", "encryption_key"]
+
+  [[rules.allowlists]]
+  description = "Marcadores y referencias a variables, no valores"
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)^(tobemodified[0-9]*(,tobemodified[0-9]*)*|changeme|change[_-]?me|replace[_-]?me|your[_-a-z0-9]*|example[_-a-z0-9]*|placeholder|secret|password|xxx+|\*+|null|none|true|false)$''',
+    '''^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$''',
+    '''^<''',
+  ]
+
+[[allowlists]]
+description = "Dependencias, compilaciones, caché e informes generados"
+paths = [
+  '''(^|[\\/])node_modules[\\/]''',
+  '''(^|[\\/])\.next[\\/]''',
+  '''(^|[\\/])\.cache[\\/]''',
+  '''(^|[\\/])calidad[\\/]informes[\\/]''',
+  '''(^|[\\/])\.git[\\/]''',
+  '''package-lock\.json$''',
+]

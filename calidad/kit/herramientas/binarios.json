@@ -1,0 +1,98 @@
+{
+  "_comentario": "Binarios portátiles del kit, fijados por versión y SHA-256 (tomados del campo digest de la API de GitHub Releases el 02-12-2026). Política: versión publicada hace al menos 14 días. No se instala nada en el sistema: se guardan en .cache/bin. Trivy queda excluido por el compromiso de marzo de 2026 (GHSA-69fq-xp46-6x23).",
+  "opengrep": {
+    "version": "2.0.0",
+    "licencia": "LGPL-2.1",
+    "repo": "https://github.com/opengrep/opengrep",
+    "plataformas": {
+      "win32-x64": {
+        "url": "https://github.com/opengrep/opengrep/releases/download/v2.0.0/opengrep_windows_x86.zip",
+        "sha256": "899a17e2b15863367cfd15032c93cdf482fd4e7ec8719c69de46f4f38b227864",
+        "tipo": "zip",
+        "ejecutable": "opengrep.exe"
+      },
+      "linux-x64": {
+        "url": "https://github.com/opengrep/opengrep/releases/download/v2.0.0/opengrep_linux_x86",
+        "sha256": "37e93f4da5fd04a18c5c1febbdd12f7e98dfccd4d0c9cf2593bcb25eeb462da0",
+        "tipo": "binario",
+        "ejecutable": "opengrep"
+      }
+    }
+  },
+  "gitleaks": {
+    "version": "8.30.1",
+    "licencia": "MIT",
+    "repo": "https://github.com/gitleaks/gitleaks",
+    "plataformas": {
+      "win32-x64": {
+        "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip",
+        "sha256": "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e",
+        "tipo": "zip",
+        "ejecutable": "gitleaks.exe"
+      },
+      "linux-x64": {
+        "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+        "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+        "tipo": "tar.gz",
+        "ejecutable": "gitleaks"
+      }
+    }
+  },
+  "osv-scanner": {
+    "version": "2.7.1",
+    "licencia": "Apache-2.0",
+    "repo": "https://github.com/google/osv-scanner",
+    "plataformas": {
+      "win32-x64": {
+        "url": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_windows_amd64.exe",
+        "sha256": "7121dcf420aefbbf89a7f0050c4d3094e079ff93afd334dfc96f16b02ec85800",
+        "tipo": "binario",
+        "ejecutable": "osv-scanner.exe"
+      },
+      "linux-x64": {
+        "url": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64",
+        "sha256": "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8",
+        "tipo": "binario",
+        "ejecutable": "osv-scanner"
+      }
+    }
+  },
+  "k6": {
+    "version": "2.4.0",
+    "licencia": "AGPL-3.0 (se usa como herramienta, no se redistribuye modificado)",
+    "repo": "https://github.com/grafana/k6",
+    "plataformas": {
+      "win32-x64": {
+        "url": "https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-windows-amd64.zip",
+        "sha256": "aaa90b3afc336faf90172c7addf45c4f41305f6f188e3d564f79466e80ac68e3",
+        "tipo": "zip",
+        "ejecutable": "k6-v2.4.0-windows-amd64/k6.exe"
+      },
+      "linux-x64": {
+        "url": "https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-amd64.tar.gz",
+        "sha256": "5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87",
+        "tipo": "tar.gz",
+        "ejecutable": "k6-v2.4.0-linux-amd64/k6"
+      }
+    }
+  },
+  "nuclei": {
+    "version": "3.11.1",
+    "licencia": "MIT",
+    "repo": "https://github.com/projectdiscovery/nuclei",
+    "plataformas": {
+      "win32-x64": {
+        "url": "https://github.com/projectdiscovery/nuclei/releases/download/v3.11.1/nuclei_3.11.1_windows_amd64.zip",
+        "sha256": "bb6cb9ff8939b753f6fcab06fd30a15f5bc61d8382a597871334c007a85ff9d2",
+        "tipo": "zip",
+        "ejecutable": "nuclei.exe"
+      },
+      "linux-x64": {
+        "url": "https://github.com/projectdiscovery/nuclei/releases/download/v3.11.1/nuclei_3.11.1_linux_amd64.zip",
+        "sha256": "ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6",
+        "tipo": "zip",
+        "ejecutable": "nuclei"
+      }
+    }
+  }
+}

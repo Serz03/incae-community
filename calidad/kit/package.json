@@ -1,0 +1,13 @@
+{
+  "name": "kit-calidad-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pipeline estándar de calidad y seguridad para sitios web (ISTQB, OWASP ASVS 5.0 L2, WSTG, Top 10:2025, NIST SSDF).",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.mjs\"",
+    "test:reglas": "node herramientas/probar-reglas.mjs",
+    "binarios": "node herramientas/binarios.mjs"
+  }
+}

@@ -1,0 +1,68 @@
+# Etapa 3 · Beta — plantilla del kit de calidad. Humo de solo lectura contra el sitio desplegado (E3-HUMO) y sonda
+# programada (E3-SONDEO). No hace nada hasta que exista la beta:
+#   1. El responsable nombra la URL de la beta y añade su host a etapa3.humo.hosts_permitidos (calidad/kit.config.jsonc).
+#   2. Crea la variable KIT_BETA_URL (Settings → Secrets and variables → Actions → Variables).
+# Sin la variable, el job se omite; sin el host en la lista, el kit se niega a enviar peticiones.
+# La parte humana (UAT con guion, formulario y firma) no es automática.
+name: "Calidad · etapa 3 (beta)"
+
+on:
+  # Tras cada despliegue que el alojamiento comunique a GitHub (Vercel, Netlify y Render lo hacen con su integración)
+  deployment_status:
+  # Sonda cada 3 horas (~240 min de Actions al mes). GitHub solo ejecuta el cron desde la rama por defecto
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "humo (una pasada) o sonda (repite si falla)"
+        type: choice
+        options: [humo, sonda]
+        default: humo
+
+permissions:
+  contents: read
+
+concurrency:
+  group: etapa3-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  beta:
+    if: >-
+      vars.KIT_BETA_URL != '' &&
+      (github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      # Sin dependencias: el humo solo usa Node. La URL sale del despliegue o de la variable, y el kit la contrasta
+      # con hosts_permitidos de la configuración versionada (un cambio revisado en un PR).
+      - name: Humo de la beta (solo lectura)
+        env:
+          URL_DESPLIEGUE: ${{ github.event.deployment_status.environment_url }}
+          URL_BETA: ${{ vars.KIT_BETA_URL }}
+          MODO: ${{ github.event_name == 'schedule' && 'sonda' || inputs.modo || 'humo' }}
+        run: |
+          OBJETIVO="${URL_DESPLIEGUE:-$URL_BETA}"
+          if [ "$MODO" = "sonda" ]; then
+            node calidad/kit/herramientas/humo.mjs --objetivo "$OBJETIVO" --sonda
+          else
+            node calidad/kit/herramientas/humo.mjs --objetivo "$OBJETIVO"
+          fi
+
+      - name: Informe
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: calidad-etapa3-${{ github.run_id }}
+          path: calidad/informes
+          retention-days: 30
+          if-no-files-found: ignore

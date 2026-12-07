@@ -1,0 +1,69 @@
+{
+ "data": [
+  {
+   "id": 2,
+   "documentId": "lvy85cr5j2iwfctymd8od14l",
+   "title": "Estrategia",
+   "subtitle": "Ideas para competir, crecer y tomar mejores decisiones.",
+   "slug": "estrategia",
+   "description": "Perspectivas sobre estrategia empresarial, competitividad, crecimiento y ejecución en América Latina.",
+   "showInMenu": true,
+   "createdAt": "2026-11-07T04:43:45.778Z",
+   "updatedAt": "2026-11-07T04:43:45.778Z",
+   "publishedAt": "2026-11-07T04:43:45.854Z",
+   "image": null
+  },
+  {
+   "id": 4,
+   "documentId": "eb58o94h41m4affy79ywrvcr",
+   "title": "Innovación",
+   "subtitle": "Transformación, tecnología y nuevos modelos de negocio.",
+   "slug": "innovacion",
+   "description": "Análisis sobre innovación, inteligencia artificial, transformación digital y nuevos modelos empresariales.",
+   "showInMenu": true,
+   "createdAt": "2026-11-07T04:43:46.173Z",
+   "updatedAt": "2026-11-07T04:43:46.173Z",
+   "publishedAt": "2026-11-07T04:43:46.183Z",
+   "image": null
+  },
+  {
+   "id": 6,
+   "documentId": "sq0fc1uq7wwhiimtet33nubh",
+   "title": "Sostenibilidad",
+   "subtitle": "Creación de valor con una visión de largo plazo.",
+   "slug": "sostenibilidad",
+   "description": "Perspectivas sobre sostenibilidad, finanzas verdes, resiliencia y crecimiento responsable.",
+   "showInMenu": true,
+   "createdAt": "2026-11-07T04:43:46.581Z",
+   "updatedAt": "2026-11-07T04:43:46.581Z",
+   "publishedAt": "2026-11-07T04:43:46.586Z",
+   "image": null
+  },
+  {
+   "id": 8,
+   "documentId": "vtba08i88lvquyt5vuk0g12r",
+   "title": "Liderazgo",
+   "subtitle": "Decisiones, cultura y dirección en contextos complejos.",
+   "slug": "liderazgo",
+   "description": "Ideas sobre liderazgo ejecutivo, gobierno corporativo, talento y capacidad organizacional.",
+   "showInMenu": true,
+   "createdAt": "2026-11-07T04:43:47.155Z",
+   "updatedAt": "2026-11-07T04:43:47.155Z",
+   "publishedAt": "2026-11-07T04:43:47.257Z",
+   "image": null
+  },
+  {
+   "id": 10,
+   "documentId": "waqtxcbjr8bnqxzo4e8par5s",
+   "title": "Regional Insights",
+   "subtitle": "Una mirada empresarial a América Latina.",
+   "slug": "regional-insights",
+   "description": "Análisis de tendencias económicas, empresariales y competitivas relevantes para América Latina.",
+   "showInMenu": true,
+   "createdAt": "2026-11-07T04:43:47.577Z",
+   "updatedAt": "2026-11-07T04:43:47.577Z",
+   "publishedAt": "2026-11-07T04:43:47.662Z",
+   "image": null
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+# Etapa 5 · Sitio publicado, SOLO LECTURA — plantilla del kit de calidad: humo (E5-HUMO) y cabeceras, TLS y
+# cookies (E5-CABECERAS). No hace nada hasta que exista el sitio publicado:
+#   1. El responsable nombra la URL pública: va en etapa5.objetivo y su host en etapa5.hosts_permitidos.
+#   2. Crea la variable de Actions KIT_PROD_URL con esa URL.
+# No bloquea nada (la versión ya está publicada): si falla, GitHub avisa por correo y el resumen propone qué hacer.
+name: "Calidad · etapa 5 (publicado)"
+
+on:
+  # Tras un despliegue a producción que el alojamiento comunique a GitHub
+  deployment_status:
+  # Cada día a las 12:23 UTC: certificado, cabeceras del proxy y caídas
+  schedule:
+    - cron: "23 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: etapa5
+  cancel-in-progress: false
+
+jobs:
+  publicado:
+    if: >-
+      vars.KIT_PROD_URL != '' &&
+      (github.event_name != 'deployment_status' ||
+        (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'production'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Sitio publicado (solo lectura)
+        env:
+          KIT_PRODUCCION_URL: ${{ vars.KIT_PROD_URL }}
+        run: node calidad/kit/herramientas/produccion.mjs
+
+      - name: Informe
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: calidad-etapa5-${{ github.run_id }}
+          path: calidad/informes/produccion
+          retention-days: 30
+          if-no-files-found: ignore

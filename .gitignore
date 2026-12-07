@@ -1,1 +1,10 @@
 .ipynb_checkpoints/
+
+# Kit de calidad
+calidad/informes/
+calidad/kit/.cache/
+calidad/*.log
+# Pruebas: informes de Lighthouse CI y capturas visuales locales (solo se versionan las de Linux)
+frontend/.lighthouseci/
+frontend/tests/**/__capturas__/win32/
+frontend/tests/**/__capturas__/darwin/

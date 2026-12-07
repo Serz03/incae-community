@@ -1,0 +1,60 @@
+# Etapa 1 · Cada cambio (PR) — plantilla del kit de calidad. adoptar.mjs sustituye frontend por la carpeta de la app.
+# Meta: menos de 10 minutos. Actions fijadas por SHA (comentario con la versión); el propio kit lo comprueba.
+name: "Calidad · etapa 1 (PR)"
+
+on:
+  pull_request:
+  push:
+    # main y las ramas de trabajo del propio pipeline (calidad/**), que se prueban sin abrir PR
+    branches: [main, "calidad/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: etapa1-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  etapa1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Gitleaks revisa los commits nuevos del PR
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "frontend/package-lock.json"
+
+      - name: Caché de binarios verificados del kit
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: calidad/kit/.cache/bin
+          key: kit-bin-${{ runner.os }}-${{ hashFiles('calidad/kit/herramientas/binarios.json') }}
+
+      - name: Dependencias (npm ci)
+        working-directory: "frontend"
+        run: npm ci --no-audit --no-fund
+
+      - name: Etapa 1
+        env:
+          KIT_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+          # `next build` necesita estas variables (las páginas lanzan un error si faltan). Las páginas son dinámicas
+          # (cache: no-store), así que la compilación no llama a Strapi: basta con que estén definidas.
+          STRAPI_INTERNAL_URL: http://127.0.0.1:1337
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:1337
+        run: node calidad/kit/herramientas/etapa1.mjs
+
+      - name: Informe
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: calidad-etapa1
+          path: calidad/informes/etapa1
+          retention-days: 30

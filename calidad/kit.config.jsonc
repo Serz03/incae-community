@@ -1,0 +1,213 @@
+// Configuración del kit de calidad para un proyecto. Es el ÚNICO archivo que se adapta por proyecto.
+// Formato JSONC: JSON con comentarios y comas finales. Rutas relativas a la raíz del repositorio
+// (la carpeta que contiene calidad/). Ejemplo completo y real: ejemplos/abr.kit.config.jsonc.
+{
+  "proyecto": {
+    "nombre": "America's Business Review (código de Diego)",
+    // Carpeta de la aplicación: donde están package.json y node_modules ("." si es la raíz)
+    "app": "frontend"
+  },
+
+  // ───────── Etapa 1 · Cada cambio (PR) ─────────
+  "etapa1": {
+    // Comandos del proyecto, ejecutados dentro de "app". Si falta uno, ese control queda «omitido» (no pasa en verde).
+    "comandos": {
+      "lint": "npx eslint .",
+      "tipos": "npx tsc --noEmit",
+      "build": "npm run build"
+    },
+    // Opcional: resumen de cobertura (json-summary de Vitest/Istanbul) y mínimo de líneas que bloquea
+    // Sin pruebas unitarias todavía: E1-UNIT queda «omitido» hasta que se añadan (Vitest, ver LEEME del kit)
+    // Archivos de bloqueo que analiza OSV-Scanner (npm, pnpm, yarn, pip, go…)
+    "lockfiles": ["frontend/package-lock.json", "backend/package-lock.json", "pruebas/strapi/package-lock.json"],
+    "vulnerabilidades": {
+      // Severidad mínima que bloquea: critica · alta · media · baja · info
+      "bloquea_desde": "alta",
+      // true: solo bloquea si ya hay versión corregida (lo que no se puede arreglar se informa sin bloquear)
+      "solo_si_hay_correccion": true,
+      // Aceptaciones temporales, con motivo y fecha de revisión (vencida = deja de aplicarse)
+      // { "id": "GHSA-xxxx-xxxx-xxxx", "paquete": "nombre", "motivo": "…", "revisar": "AAAA-MM-DD" }
+      "aceptados": []
+    },
+    "licencias": {
+      // Identificadores SPDX permitidos. Lo demás bloquea salvo excepción.
+      // MIT-0, Zlib y PSF-2.0 son permisivas (añadidas el 07-12-2026: nodemailer, pako y argparse)
+      "permitidas": ["MIT", "MIT-0", "Zlib", "Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "MPL-2.0", "CC0-1.0", "BlueOak-1.0.0", "CC-BY-4.0", "Python-2.0", "PSF-2.0", "Unlicense"],
+      // { "paquete": "comodín @org/paq-*", "licencia": "SPDX", "motivo": "…", "revisar": "AAAA-MM-DD" }
+      "excepciones": [
+        {
+          "paquete": "@img/sharp-*",
+          "licencia": "LGPL-3.0-or-later",
+          "motivo": "libvips (LGPL-3.0) enlazada dinámicamente por sharp para procesar imágenes en el servidor (Next y Strapi); no se modifica ni se envía al navegador",
+          "revisar": "2027-06-01"
+        },
+        {
+          // OSV la marca «non-standard» porque el campo license dice «SEE LICENSE IN LICENSE»
+          "paquete": "@strapi/*",
+          "licencia": "non-standard",
+          "motivo": "LICENSE de Strapi: MIT (Expat) para todo lo que está fuera de carpetas ee/; lo de ee/ es la edición Enterprise y solo se activa con licencia comercial, que no se usa",
+          "revisar": "2027-06-01"
+        },
+        {
+          "paquete": "sentry",
+          "licencia": "non-standard",
+          "motivo": "FSL-1.1-Apache-2.0. Solo desarrollo: llega con @lhci/cli (Lighthouse CI); no se distribuye ni se ejecuta en el sitio",
+          "revisar": "2027-03-01"
+        },
+        {
+          "paquete": "passport-*",
+          "licencia": "UNKNOWN",
+          "motivo": "passport-local y passport-strategy declaran MIT con el campo antiguo «licenses» (que OSV no lee); su LICENSE es MIT",
+          "revisar": "2027-06-01"
+        },
+        {
+          "paquete": "only",
+          "licencia": "UNKNOWN",
+          "motivo": "only@0.0.2 (dependencia interna de Strapi/koa) no declara licencia; paquete de 2013 de TJ Holowaychuk, sin LICENSE. Riesgo bajo, pendiente de que Strapi lo sustituya",
+          "revisar": "2027-03-01"
+        },
+        {
+          "paquete": "spdx-exceptions",
+          "licencia": "CC-BY-3.0",
+          "motivo": "Lista de datos SPDX usada por herramientas de desarrollo de Strapi; CC-BY-3.0 solo exige atribución",
+          "revisar": "2027-06-01"
+        }
+      ]
+    },
+    "sast": {
+      // Carpetas que se analizan (por defecto, la app)
+      "rutas": ["frontend", "backend/src", "backend/config"],
+      // Reglas propias del proyecto además de las del kit (archivos .yml de Opengrep/Semgrep)
+      "reglas_extra": [],
+      "excluir": [],
+      // Severidad mínima que bloquea (ERROR = alta, WARNING = media, INFO = baja)
+      "bloquea_desde": "alta",
+      // Hallazgos revisados: { "regla": "kit.…", "archivo": "ruta o comodín", "motivo": "…", "revisar": "AAAA-MM-DD" }
+      "aceptados": []
+    },
+    "secretos": {
+      // Solo el historial de git (todo en local y en push; los commits nuevos en un PR). El árbol de trabajo da rutas
+      // absolutas, distintas en cada equipo, y las huellas de .gitleaksignore no casarían; en CI todo está confirmado.
+      "arbol": false,
+      // Configuración propia de Gitleaks (por defecto, la del kit). Falsos positivos: .gitleaksignore con su huella.
+      "config": null
+    }
+  },
+
+  // ───────── Seguridad de las etapas 2 a 5 ─────────
+  // Toda herramienta que envía peticiones (ZAP, humo, carga, Centinela, producción) solo acepta localhost, 127.0.0.1
+  // y ::1, más los hosts de su lista «hosts_permitidos». Cualquier otro objetivo se rechaza SIN conectar (salida 2).
+  // Esa lista la escribe el responsable del sitio, con hosts que son suyos: nunca una API o un sitio de terceros.
+
+  // ───────── Etapa 2 · Alfa ─────────
+  "etapa2": {
+    "zap": {
+      // E2-ZAPB: ZAP baseline (pasivo, sin ataques) contra el sitio compilado y arrancado en el runner
+      "objetivo": "http://127.0.0.1:3100",
+      "hosts_permitidos": [],
+      // Imagen de ZAP fijada por digest (comprueba la versión y espera 14 días antes de adoptar una nueva)
+      "imagen": "ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af",
+      "minutos_arana": 2,
+      "minutos_max": 15,
+      "bloquea_desde": "media",
+      // Excepciones: { "regla": "<pluginid de ZAP>", "url"?: "patrón", "motivo": "…", "revisar": "AAAA-MM-DD" }
+      "aceptados": []
+    }
+  },
+
+  // ───────── Etapa 3 · Beta ─────────
+  "etapa3": {
+    "humo": {
+      // E3-HUMO (tras cada despliegue) y E3-SONDEO (cron, --sonda). Solo lectura: un GET por ruta, sin redirecciones.
+      // El objetivo real lo da el workflow (URL del despliegue o variable KIT_BETA_URL); su host debe estar aquí.
+      "objetivo": "http://127.0.0.1:3100",
+      "hosts_permitidos": [],
+      // Más lento que ms_max es hallazgo medio; ms_corte aborta la petición
+      "ms_max": 5000,
+      "ms_corte": 30000,
+      "bloquea_desde": "alta",
+      // La sonda repite tras estos minutos y bloquea solo con dos fallos seguidos (servidores que se duermen)
+      "espera_min": 3,
+      // Rutas estables en cualquier entorno. «contiene»: texto que debe aparecer; «estado»: el esperado (200 por
+      // defecto); «cabeceras»: false para no exigir las de seguridad (robots, sitemap, 404)
+      "rutas": [
+        // El sitio no tiene /robots.txt (observación DIEGO-SEO-01); cuando exista, añadir { "ruta": "/robots.txt", "cabeceras": false }
+        { "ruta": "/", "contiene": "America" },
+        { "ruta": "/ruta-que-no-existe-humo", "estado": 404, "cabeceras": false }
+      ]
+    }
+  },
+
+  // ───────── Etapa 4 · Candidata a publicación ─────────
+  "etapa4": {
+    "zap": {
+      // E4-ZAPF: ZAP completo, CON ATAQUES. Solo contra el sitio en el runner. Hereda de etapa2.zap la imagen,
+      // la lista de hosts y las excepciones; aquí solo cambia lo propio.
+      "objetivo": "http://127.0.0.1:3100",
+      "minutos_arana": 3,
+      // Tope total del contenedor (si se agota, se elimina). El ataque tiene su tope DENTRO de ZAP para que termine
+      // con informe: minutos_ataque (por defecto minutos_max − araña − 10) y minutos_regla (por defecto 5).
+      // Deja el timeout del paso de Actions al menos 10 minutos por encima de minutos_max.
+      "minutos_max": 40,
+      "bloquea_desde": "alta"
+    },
+    "carga": {
+      // E4-CARGA: usuarios virtuales en bucle (solo GET) durante «segundos». Bloquea si el p95 o la tasa de error
+      // superan el umbral. Calibra los umbrales en el runner, no en tu equipo.
+      "objetivo": "http://127.0.0.1:3100",
+      "hosts_permitidos": [],
+      "usuarios": 10,
+      "segundos": 60,
+      "p95_ms": 1500,
+      "error_max": 0.01,
+      "rutas": ["/"]
+    }
+    // E4-AUTHZ, E4-FUZZ, E4-CABECERAS y E4-REPLAY (Centinela) necesitan una API de PRUEBAS desechable con un usuario
+    // por rol. Para activarlos, descomenta y adapta esta sección (ejemplo completo con Strapi: abr.kit.config.jsonc).
+    // ,"centinela": {
+    //   "objetivo": "http://127.0.0.1:1337",
+    //   "hosts_permitidos": [],
+    //   // Archivo FUERA de git con las credenciales de prueba: { "roles": { "<rol>": { "tipo": "anonimo" |
+    //   // "users-permissions" | "admin" | "token", ... } } }. Nunca se copian al informe.
+    //   "credenciales": "pruebas/.credenciales-pruebas.json",
+    //   "roles": ["visitante", "autenticado", "admin"],
+    //   // Máximo de peticiones y pausa entre ellas
+    //   "presupuesto": 1500,
+    //   "pausa_ms": 15,
+    //   "bloquea_desde": "alta",
+    //   // Valores que se leen antes de la matriz y se usan como {nombre} en las rutas
+    //   "variables": { "post": { "ruta": "/api/posts?pagination[pageSize]=1", "campo": "data.0.documentId" } },
+    //   // Política: espera por rol = permite | niega; «*» = el resto. Un rol sin valor no se prueba en ese caso.
+    //   // «limpiar» borra lo que se haya creado ({creado} = id devuelto).
+    //   "matriz": [
+    //     { "nombre": "Leer artículos", "metodo": "GET", "ruta": "/api/posts", "espera": { "*": "permite" } },
+    //     { "nombre": "Borrar artículo", "metodo": "DELETE", "ruta": "/api/posts/{post}", "espera": { "*": "niega", "admin": "permite" } }
+    //   ],
+    //   // Fuzzing de filtros, populate, fields, sort y paginación en cada colección, y subidas de archivos
+    //   "fuzz": { "colecciones": ["posts"], "max_pagina": 100, "campos_privados": ["createdBy", "updatedBy"] },
+    //   // CORS con un origen ajeno, cabeceras, cookies de sesión y límite de intentos (siempre con una cuenta que no existe)
+    //   "cabeceras": {
+    //     "origen_ajeno": "https://origen-no-permitido.example",
+    //     "rutas_cors": [{ "ruta": "/api/posts" }, { "ruta": "/api/auth/local", "sensible": true }],
+    //     "limite": [{ "nombre": "inicio de sesión", "ruta": "/api/auth/local", "json": { "identifier": "no-existe@pruebas.test", "password": "No-es-una-clave-1" }, "intentos": 12, "severidad": "media" }]
+    //   },
+    //   // HAR grabado con Playwright por un rol alto, repetido con roles menores (solo GET)
+    //   "replay": { "har": "calidad/informes/centinela/sesion.har", "rol_grabado": "admin", "roles": ["visitante"], "metodos": ["GET"], "excluir": [], "publicas": ["^/api/"] },
+    //   // Excepciones: { "regla": "fuzz:borradores", "contiene"?: "texto", "motivo": "…", "revisar": "AAAA-MM-DD" }
+    //   "aceptados": []
+    // }
+  },
+
+  // ───────── Etapa 5 · Después de publicar (solo lectura) ─────────
+  "etapa5": {
+    // E5-HUMO y E5-CABECERAS. Vacío hasta que el responsable nombre la URL pública: va aquí y su host en la lista.
+    // El workflow también la toma de la variable KIT_PROD_URL.
+    "objetivo": "",
+    "hosts_permitidos": [],
+    // Sin «rutas» usa las del humo de la etapa 3
+    "ms_max": 5000,
+    "dias_minimos_certificado": 21,
+    // No bloquea (ya está publicado): el workflow falla y GitHub avisa desde esta severidad
+    "avisa_desde": "media"
+  }
+}
